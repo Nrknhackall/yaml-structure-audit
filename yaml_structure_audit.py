@@ -24,14 +24,18 @@ class UniqueKeySafeLoader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
         if not isinstance(node, yaml.MappingNode):
             raise ConstructorError(None, None, "expected mapping", node.start_mark)
-        seen = set()
+        seen: set[tuple[str, object]] = set()
         for key_node, _value_node in node.value:
             if key_node.tag == "tag:yaml.org,2002:merge":
                 continue  # Merge-provided keys may be explicitly overridden.
             key = self.construct_object(key_node, deep=deep)
+            # YAML key equality includes the resolved tag. Python compares
+            # bool and int values as equal, even though YAML treats their
+            # distinct tags as distinct keys.
+            identity = (key_node.tag, key)
             try:
-                duplicate = key in seen
-                seen.add(key)
+                duplicate = identity in seen
+                seen.add(identity)
             except TypeError:
                 raise ConstructorError("while constructing a mapping", node.start_mark,
                                        "found an unhashable key", key_node.start_mark)
