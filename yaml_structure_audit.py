@@ -10,7 +10,7 @@ from yaml.constructor import ConstructorError
 
 @dataclass
 class Issue:
-    line: int
+    line: int | None
     code: str
 
 @dataclass
@@ -55,6 +55,8 @@ def audit_text(text: str, path: str = "<input>") -> Report:
         line = mark.line + 1 if mark is not None else 1
         code = "duplicate_key" if "duplicate key" in str(exc).lower() else "invalid_yaml"
         issues.append(Issue(line, code))
+    except RecursionError:
+        issues.append(Issue(None, "parser_limit"))
     return Report(path, documents, issues)
 
 def audit_file(path: Path) -> Report:
