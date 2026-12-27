@@ -17,6 +17,14 @@ class YamlAuditTests(unittest.TestCase):
         r = audit_text('token: first\ntoken: second\n')
         self.assertEqual((r.issues[0].line, r.issues[0].code), (2, 'duplicate_key'))
 
+    def test_distinct_yaml_key_tags_do_not_collide_in_python(self):
+        r = audit_text('true: boolean\n1: integer\n')
+        self.assertEqual((r.documents, r.issues), (1, []))
+
+    def test_same_tag_numeric_keys_are_still_duplicates(self):
+        r = audit_text('1: first\n01: second\n')
+        self.assertEqual((r.issues[0].line, r.issues[0].code), (2, 'duplicate_key'))
+
     def test_nested_duplicate_key(self):
         r = audit_text('outer:\n  key: one\n  key: two\n')
         self.assertEqual((r.issues[0].line, r.issues[0].code), (3, 'duplicate_key'))
