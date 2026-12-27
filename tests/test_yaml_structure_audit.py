@@ -52,6 +52,23 @@ class YamlAuditTests(unittest.TestCase):
         r = audit_text('!!python/object/apply:os.system [echo unsafe]\n')
         self.assertEqual(r.issues[0].code, 'invalid_yaml')
 
+    def test_deep_nesting_reports_parser_limit_without_traceback_or_values(self):
+        text = 'private_value: ' + '[' * 1500 + 'TOP-SECRET' + ']' * 1500
+        r = audit_text(text)
+        self.assertEqual((r.issues[0].line, r.issues[0].code), (None, 'parser_limit'))
+
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / 'deep.yaml'
+            path.write_text(text, encoding='utf-8')
+            result = subprocess.run(
+                [sys.executable, str(ROOT / 'yaml_structure_audit.py'), str(path)],
+                capture_output=True, text=True, errors='replace'
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIsNone(json.loads(result.stdout)['issues'][0]['line'])
+            self.assertNotIn('Traceback', result.stdout + result.stderr)
+            self.assertNotIn('TOP-SECRET', result.stdout + result.stderr)
+
     def test_bom_utf8_and_source_unchanged(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / 'config.yaml'; data = b'\xef\xbb\xbfname: valid\n'
